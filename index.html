@@ -177,8 +177,6 @@ function percobaan(list,tim){if(!list.length)return'';return list.map(u=>{const[
  return`<div class="exp"><div class="h"><b>${esc(u.uji)}</b><span class="st ${c}">${s}</span></div>${tim?`<div class="tag">${esc(tim)}</div>`:''}
  <div class="ab"><div><i>Sebelum (${esc(u.angka||'angka')})</i>${esc(u.awal??'—')}</div><span aria-hidden="true">→</span><div><i>Sesudah</i>${esc(u.sekarang??'—')}</div></div>
  ${u.alasan?`<p class="note">${esc(u.alasan)}</p>`:''}${u.sehat===false?'<p class="note" style="color:var(--warn)">Data uji belum sehat: '+esc(u.catatan_data||'')+'</p>':''}</div>`}).join('')}
-const tunggu=(tim)=>{const d=lap(tim);return(d?.menunggu||[]).map(x=>typeof x==='string'?{judul:x}:x)};
-function daftarTunggu(items){return items.map(x=>`<div class="wait"><span>${esc(x.judul)}${x.tanya?` — <b>${esc(x.tanya)}</b>`:''}</span><span class="tag">${esc(x.tim||'')}${x.sejak?' · sejak '+lbl(x.sejak):''}</span></div>`).join('')}
 const li=a=>`<ul class="li">${a.map(x=>`<li>${typeof x==='string'?esc(x):`<b>${esc(x.judul||x.bidang||'')}</b>${x.judul||x.bidang?': ':''}${esc(x.isi||'')}${x.ket?` <span class="tag">(${esc(x.ket)})</span>`:''}${x.alasan?`<br><span class="tag">${esc(x.alasan)}</span>`:''}`}</li>`).join('')}</ul>`;
 const lipat=(t,a)=>a?.length?`<details><summary>${esc(t)} (${a.length})</summary>${li(a)}</details>`:'';
 // ---------- halaman ----------
@@ -188,7 +186,6 @@ function hTim(tim){const area=AREA.find(a=>a.id===tim),d=lap(tim),w=W(),info=w.t
  let h=`<h2>${area.nama}</h2><p class="sub">${lbl(d.periode.mulai)}–${lbl(d.periode.akhir)} · laporan ${esc(area.bot)} ${esc(info.waktu.slice(11))} WIB</p>
  <div class="kpis">${ms.map(x=>kpi(tim,x,x.id===m.id)).join('')}</div>
  <div class="card"><h3>${esc(m.nama)}</h3><div class="chart" id="ch" role="img"></div><p class="note" id="chn"></p></div>`;
- const tw=tunggu(tim);if(tw.length)h+=`<div class="card"><h3>Perlu jawaban Ndan (${tw.length})</h3>${daftarTunggu(tw)}</div>`;
  h+=`<div class="card"><h3>Ringkasan minggu ini</h3>${li(d.ringkasan||[])}</div>`;
  h+=`<div class="card"><h3>Percobaan</h3>${percobaan(d.uji||[])||'<p class="note">Belum ada percobaan di laporan minggu ini.</p>'}</div>`;
  h+=`<div class="card"><h3>Rincian</h3><div id="tabs"></div></div>`;
@@ -208,11 +205,10 @@ function hTim(tim){const area=AREA.find(a=>a.id===tim),d=lap(tim),w=W(),info=w.t
   {t:'Konten',cols:[{t:'Konten'},{t:'Tanggal'},...ps.map(p=>({t:p,n:1})),{t:'Total',n:1,bar:1}],rows:(d.video||[]).map(v=>{const a=ps.map(p=>v.p?.[p]?.tayang??null);const t=a.filter(num);return[`${v.judul}`,v.tgl?lbl(v.tgl):'—',...a,t.length?t.reduce((x,y)=>x+y,0):null]})},
   {t:'Pengikut per platform',cols:[{t:'Platform'},{t:'Minggu ini',n:1,bar:1},{t:'Minggu lalu',n:1}],rows:ps.map(p=>[p,d.akun?.[p]?.at(-1)??null,d.akun?.[p]?.at(-2)??null])}])}
  bindKpi()}
-function hIkhtisar(){const w=W();let tw=[];for(const a of AREA)if(!a.kosong&&a.id!=='ikhtisar')tw=tw.concat(tunggu(a.id).map(x=>({...x,tim:a.nama})));
+function hIkhtisar(){const w=W();
  const pilih=[['makaryohub','pengunjung'],['makaryohub','lamar'],['noovmedia','tayang'],['noovmedia','pengikut']];
  let h=`<h2>Ikhtisar</h2><p class="sub">Minggu ${lbl(w.mulai)}–${lbl(w.akhir)}. Ketuk angka untuk membuka timnya.</p>
  <div class="kpis">${pilih.map(([t,id])=>{const m=M[t].find(x=>x.id===id);return lap(t)?kpi(t,m,false,t):''}).join('')}</div>`;
- h+=`<div class="card"><h3>Perlu jawaban Ndan (${tw.length})</h3>${tw.length?daftarTunggu(tw):'<p class="note">Tidak ada yang menunggu.</p>'}</div>`;
  h+=`<div class="grid2">${AREA.filter(a=>a.id!=='ikhtisar').map(a=>{const d=lap(a.id);return`<div class="card"><h3>${a.nama}</h3>${d?li((d.ringkasan||[]).slice(0,3))+`<button class="more" data-go="${a.id}">Buka ${a.nama} →</button>`:`<p class="note">Belum ada laporan${a.kosong?' (format laporan '+a.bot+' belum dibuat)':' minggu ini'}.</p>`}</div>`}).join('')}</div>`;
  const ex=AREA.flatMap(a=>(lap(a.id)?.uji||[]).map(u=>[u,a.nama]));
  h+=`<div class="card"><h3>Percobaan semua tim</h3>${ex.length?ex.map(([u,t])=>percobaan([u],t)).join(''):'<p class="note">Belum ada percobaan minggu ini.</p>'}</div>`;
@@ -222,8 +218,8 @@ function bindKpi(){document.querySelectorAll('[data-go]').forEach(b=>b.onclick=(
  document.querySelectorAll('.kpi[data-k]:not([data-go])').forEach(b=>b.onclick=()=>{const[t,id]=b.dataset.k.split(':');S.met[t]=id;simpan();render()})}
 function go(a){S.area=a;simpan();render();scrollTo(0,0)}
 function render(){charts.splice(0).forEach(c=>c.dispose());
- $('nav').innerHTML=AREA.map(a=>{const n=a.id==='ikhtisar'?AREA.reduce((s,x)=>s+(x.kosong||x.id==='ikhtisar'?0:tunggu(x.id).length),0):tunggu(a.id).length;
-  return`<button data-a="${a.id}" ${S.area===a.id?'aria-current="page"':''}><span>${a.nama}</span>${n?`<span class="bd" title="${n} menunggu Ndan">${n}</span>`:''}</button>`}).join('');
+ $('nav').innerHTML=AREA.map(a=>{
+  return`<button data-a="${a.id}" ${S.area===a.id?'aria-current="page"':''}><span>${a.nama}</span></button>`}).join('');
  $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.a));
  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===S.r));
  const a=AREA.find(x=>x.id===S.area)||AREA[0];
