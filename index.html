@@ -179,6 +179,19 @@ function percobaan(list,tim){if(!list.length)return'';return list.map(u=>{const[
  ${u.alasan?`<p class="note">${esc(u.alasan)}</p>`:''}${u.sehat===false?'<p class="note" style="color:var(--warn)">Data uji belum sehat: '+esc(u.catatan_data||'')+'</p>':''}</div>`}).join('')}
 const li=a=>`<ul class="li">${a.map(x=>`<li>${typeof x==='string'?esc(x):`<b>${esc(x.judul||x.bidang||'')}</b>${x.judul||x.bidang?': ':''}${esc(x.isi||'')}${x.ket?` <span class="tag">(${esc(x.ket)})</span>`:''}${x.alasan?`<br><span class="tag">${esc(x.alasan)}</span>`:''}`}</li>`).join('')}</ul>`;
 const lipat=(t,a)=>a?.length?`<details><summary>${esc(t)} (${a.length})</summary>${li(a)}</details>`:'';
+// ---------- mutu (kunci d.mutu dari laporan MakaryoHub; daftar sejajar d.minggu, null = belum ada data) ----------
+const pc=(a,b)=>num(a)&&num(b)&&b>0?Math.round(a/b*100):null;
+function kMutu(l,v,note){return`<div class="kpi static"><div class="l">${esc(l)}</div><div class="v">${v??'—'}</div><div class="note">${note}</div></div>`}
+function mutu(u){const t=k=>u[k]?.at?.(-1),s=k=>u[k]?.at?.(-2);
+ const bl=pc(t('balik'),t('baru7')),blp=pc(s('balik'),s('baru7')),ti=pc(t('titis_lolos'),t('titis_cek')),tip=pc(s('titis_lolos'),s('titis_cek'));
+ const lalu=p=>num(p)?` · minggu lalu ${p}%`:'';
+ const hp=num(t('hp_detik'))||num(t('hp_wa'))||num(t('hp_lamar'));
+ return`<div class="card"><h3>Mutu</h3><div class="kpis" style="margin:0">
+ ${kMutu('Balik lagi ≤7 hari',num(bl)?bl+'%':null,num(bl)?`${NF.format(t('balik'))} dari ${NF.format(t('baru7'))} pengunjung baru${u.kohort?' ('+esc(u.kohort)+')':''}${lalu(blp)}`:'belum ada data')}
+ ${kMutu('Kartu lolos cek Titis',num(ti)?ti+'%':null,num(ti)?`${NF.format(t('titis_lolos'))} dari ${NF.format(t('titis_cek'))} kartu${lalu(tip)}`:'belum ada data')}
+ ${kMutu('Loker kedaluwarsa se-Jatim',num(t('loker_lewat'))?NF.format(t('loker_lewat')):null,num(t('loker_lewat'))?`aktif ${num(t('loker_aktif'))?NF.format(t('loker_aktif')):'—'}`:'belum ada data')}
+ ${kMutu('Uji HP di /tawaran',hp&&num(t('hp_detik'))?NF.format(t('hp_detik'))+' dtk':null,hp?`ketukan ke WA ${num(t('hp_wa'))?NF.format(t('hp_wa')):'—'} · ke Lamar ${num(t('hp_lamar'))?NF.format(t('hp_lamar')):'—'}${u.hp_alat?' · '+esc(u.hp_alat):''}`:'belum diuji')}
+ </div>${u.kd_wil&&Object.keys(u.kd_wil).length?'<div id="kdw" style="margin-top:12px"></div>':''}</div>`}
 // ---------- halaman ----------
 function hTim(tim){const area=AREA.find(a=>a.id===tim),d=lap(tim),w=W(),info=w.tim[tim];
  if(!d)return`<h2>${area.nama}</h2><div class="card empty">Laporan ${area.bot} untuk minggu ${lbl(w.mulai)}–${lbl(w.akhir)} belum ada.</div>`;
@@ -191,6 +204,7 @@ function hTim(tim){const area=AREA.find(a=>a.id===tim),d=lap(tim),w=W(),info=w.t
  h+=`<div class="card"><h3>Rincian</h3><div id="tabs"></div></div>`;
  if(tim==='makaryohub'&&d.perbaikan_google?.length)h+=`<div class="card"><h3>Perbaikan Google</h3>${d.perbaikan_google.map(g=>`<div class="exp"><div class="h"><b style="word-break:break-all">${esc(g.url.replace('https://makaryohub.com',''))}</b><span class="st ${g.parah==='tinggi'?'bad':g.parah==='sedang'?'wait':'run'}">${esc(g.parah)}</span></div><p class="note">${esc(g.bukti)}</p><p style="margin:6px 0 0">${esc(g.cara)}</p></div>`).join('')}</div>`;
  if(tim==='makaryohub'&&d.biaya)h+=`<div class="card"><h3>Biaya</h3><div class="kpis" style="margin:0"><div class="kpi static"><div class="l">Keluar minggu ini</div><div class="v">${esc(d.biaya.keluar_minggu)}</div></div><div class="kpi static"><div class="l">Total sejauh ini</div><div class="v">${esc(d.biaya.total)}</div><div class="note">${esc(d.biaya.total_ket||'')}</div></div>${d.biaya.kredit?.cek?.length?`<div class="kpi static"><div class="l">Sisa kredit GCP</div><div class="v">Rp${NC.format(d.biaya.kredit.cek.at(-1)[1])}</div><div class="note">cek ${lbl(d.biaya.kredit.cek.at(-1)[0])} · hangus ${lbl(d.biaya.kredit.hangus)}</div></div>`:''}</div></div>`;
+ if(tim==='makaryohub'&&d.mutu)h+=mutu(d.mutu);
  h+=`<div class="card" style="padding-top:6px">${lipat('Kendala',d.kendala)}${lipat('Rencana minggu depan',d.rencana)}${lipat('Saran',d.saran)}</div>`;
  h+=`<footer>Sumber: ${esc(d.sumber||'—')}</footer>`;
  $('main').innerHTML=h;
@@ -204,6 +218,7 @@ function hTim(tim){const area=AREA.find(a=>a.id===tim),d=lap(tim),w=W(),info=w.t
  else{const ps=d.platform||[];tabKartu($('tabs'),[
   {t:'Konten',cols:[{t:'Konten'},{t:'Tanggal'},...ps.map(p=>({t:p,n:1})),{t:'Total',n:1,bar:1}],rows:(d.video||[]).map(v=>{const a=ps.map(p=>v.p?.[p]?.tayang??null);const t=a.filter(num);return[`${v.judul}`,v.tgl?lbl(v.tgl):'—',...a,t.length?t.reduce((x,y)=>x+y,0):null]})},
   {t:'Pengikut per platform',cols:[{t:'Platform'},{t:'Minggu ini',n:1,bar:1},{t:'Minggu lalu',n:1}],rows:ps.map(p=>[p,d.akun?.[p]?.at(-1)??null,d.akun?.[p]?.at(-2)??null])}])}
+ if(tim==='makaryohub'&&$('kdw'))tabel($('kdw'),[{t:'Kab/kota'},{t:'Aktif',n:1},{t:'Kedaluwarsa',n:1,bar:1}],Object.entries(d.mutu.kd_wil).map(([k,[a,b]])=>[k,a,b]));
  bindKpi()}
 function hIkhtisar(){const w=W();
  const pilih=[['makaryohub','pengunjung'],['makaryohub','lamar'],['noovmedia','tayang'],['noovmedia','pengikut']];
