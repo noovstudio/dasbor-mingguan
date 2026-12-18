@@ -134,7 +134,7 @@ const lap=(tim,wi=S.wi)=>DATA[wi]?.tim[tim]?.d;
 function deret(tim,m){const out=new Map();for(let i=0;i<=S.wi;i++){const w=DATA[i],d=w.tim[tim]?.d;if(!d)continue;
  if(m.sc){const v=m.sc(d);if(num(v))out.set(w.akhir,v)}
  else{const[l,v]=m.arr(d);(l||[]).forEach((x,j)=>{const k=iso(x,w.akhir);if(k&&num(v?.[j]))out.set(k,v[j]);else if(k&&m.kosong&&!out.has(k))out.set(k,null)})}}
- return new Map([...out].sort((a,b)=>a[0]<b[0]?-1:1))}
+ let e=[...out].sort((a,b)=>a[0]<b[0]?-1:1);if(m.kosong)e=e.slice(Math.max(0,e.findIndex(z=>num(z[1]))));return new Map(e)}
 function nilai(tim,m){const s=deret(tim,m),k=[...s.keys()],a=W().akhir;const i=k.indexOf(a);if(i<0)return{v:null,p:null};return{v:s.get(a),p:i>0?s.get(k[i-1]):null}}
 function delta(v,p){if(!num(v)||!num(p))return'<span class="flat">belum ada pembanding</span>';if(p===0)return v===0?'<span class="flat">tetap</span>':`<span class="up">▲ naik ${NF.format(v)} dari 0</span>`;
  const c=(v-p)/p*100,t=Math.abs(c)<0.05?'flat':c>0?'up':'down';if(t==='flat')return`<span class="flat">■ tetap, sama dengan minggu lalu</span>`;return`<span class="${t}">${t==='up'?'▲':t==='down'?'▼':'■'} ${NF.format(Math.abs(Math.round(c*10)/10))}%</span> <span class="flat">vs ${NF.format(p)}</span>`}
@@ -147,16 +147,16 @@ function grafik(el,tim,m){const d=lap(tim);let x=[],cur=[],prev=[],cat='',note='
  if(S.r==='7'&&hr&&hr[0]?.length>=8){const n=hr[0].length;x=hr[0].slice(n-7);cur=hr[1].slice(n-7);prev=hr[1].slice(Math.max(0,n-14),n-7);while(prev.length<7)prev.unshift(null);cat='per hari, 7 hari terakhir dibanding 7 hari sebelumnya'}
  else{const n=S.r==='13'?13:4,s=deret(tim,m),k=[...s.keys()];const ki=k.filter(z=>z<=W().akhir);const c=ki.slice(-n),pv=ki.slice(-2*n,-n);
   x=c.map(lbl);cur=c.map(z=>s.get(z));prev=c.map((_,i)=>{const j=pv.length-c.length+i;return j>=0?s.get(pv[j]):null});
-  cat=`per minggu, ${c.length} minggu terakhir dibanding ${n} minggu sebelumnya`;
+  const sbr=m.kosong&&c.length<n;cat=sbr?`per minggu. Data sumber baru ada ${c.length} minggu (sejak ${lbl(c[0])})`:`per minggu, ${c.length} minggu terakhir dibanding ${n} minggu sebelumnya`;
   if(S.r==='7')note=hr?'':'Angka harian belum ada untuk ukuran ini, jadi ditampilkan per minggu.';
-  if(c.length<n)note+=(note?' ':'')+`Data baru ada ${c.length} minggu.`;
+  if(c.length<n&&!sbr)note+=(note?' ':'')+`Data baru ada ${c.length} minggu.`;
   if(!pv.length)note+=(note?' ':'')+'Periode sebelumnya belum ada datanya.'}
  const pAda=prev.some(num);
  const ch=echarts.init(el,null,{renderer:'svg'});charts.push(ch);
- ch.setOption({backgroundColor:'transparent',animation:false,grid:{left:8,right:16,top:28,bottom:8,containLabel:true},
+ ch.setOption({backgroundColor:'transparent',animation:false,grid:{left:8,right:24,top:28,bottom:8,containLabel:true},
   legend:{top:0,left:0,textStyle:{color:'#98a2b3'},itemWidth:18,data:['Periode ini',...(pAda?['Periode sebelumnya']:[])]},
   tooltip:{trigger:'axis',backgroundColor:'#1c212b',borderColor:'#272d39',textStyle:{color:'#e7e9ef'},valueFormatter:v=>num(v)?NF.format(v):'—'},
-  xAxis:{type:'category',data:x,boundaryGap:false,axisLine:{lineStyle:{color:'#272d39'}},axisLabel:{color:'#98a2b3'}},
+  xAxis:{type:'category',data:x,boundaryGap:false,axisLine:{lineStyle:{color:'#272d39'}},axisLabel:{color:'#98a2b3',interval:i=>(x.length-1-i)%Math.max(1,Math.ceil(46*(x.length-1)/(ch.getWidth()-70)))===0}},
   yAxis:{type:'value',min:0,splitLine:{lineStyle:{color:'#222834'}},axisLabel:{color:'#98a2b3',formatter:v=>NC.format(v)}},
   series:[{name:'Periode ini',type:'line',data:cur,smooth:.25,symbolSize:6,lineStyle:{width:2.5,color:'#8ab4f8'},itemStyle:{color:'#8ab4f8'},areaStyle:{color:'rgba(138,180,248,.12)'},connectNulls:true},
    ...(pAda?[{name:'Periode sebelumnya',type:'line',data:prev,smooth:.25,symbol:'none',lineStyle:{width:1.5,type:'dashed',color:'#6b7486'},itemStyle:{color:'#6b7486'},connectNulls:true}]:[])]});
